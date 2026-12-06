@@ -18,7 +18,16 @@ from vtf.verify.ambiguity import check_distinct_labels, check_unique_extrema
 from vtf.verify.cv_ocr import decode_png, measure_color_contours, ocr_extract_tokens
 from vtf.verify.svg_inspector import element_bbox, find_elements_by_id_prefix
 
-SERVICE_NAMES = ["Auth", "Billing", "Ingest", "Search", "Storage", "Worker"]
+SERVICE_POOLS = [
+    ["AuthAPI", "BillingSvc", "IngestPipe", "SearchIdx", "BlobStore", "QueueWkr"],
+    ["Gateway", "ModelRouter", "EdgeCache", "VectorIdx", "AuditLog", "Scheduler"],
+]
+SERVICE_NAMES = SERVICE_POOLS[0]
+UI_TITLES = [
+    "Production Cluster Health — us-east-1",
+    "API Gateway & Inference Telemetry — eu-west-2",
+    "Core Platform Service Diagnostics",
+]
 STATUS_COLORS = {"OK": "#2ca02c", "WARN": "#ddaa33", "ERROR": "#d62728"}
 LATENCY_COLOR = "#1f77b4"
 
@@ -91,12 +100,13 @@ class UiDebugFamily(TaskFamily):
     name = "ui_debug"
 
     def make_title(self, seed: int, knobs: DifficultyKnobs) -> str:
-        return "System Health & Error Screenshot"
+        return UI_TITLES[seed % len(UI_TITLES)]
 
     def sample_payload(self, seed: int, knobs: DifficultyKnobs) -> dict[str, Any]:
         py_rng, _ = make_rng(seed)
+        pool = SERVICE_POOLS[seed % len(SERVICE_POOLS)]
         n = max(3, min(knobs.n_elements, 5))
-        names = list(SERVICE_NAMES[:n])
+        names = list(pool[:n])
         err_idx = py_rng.randrange(n)
         warn_idx = (err_idx + 1) % n
 

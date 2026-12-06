@@ -12,7 +12,7 @@ A **spec-first synthetic multimodal benchmark** that generates deterministic vis
    - Generates a seeded Pydantic/JSON scene spec (`BaseSceneSpec`) first.
    - Computes gold answers (`QuestionSpec`) directly from structured payload across 4 reasoning depths (`lookup`, `comparison`, `arithmetic`, `multi_hop`).
    - Renders deterministically to both PNG and SVG (`matplotlib` with fixed `svg.hashsalt` and metadata).
-   - **8 Task Families:** `bar`, `line`, `pie`, `table`, `graph`, `geometry`, `clock`, `grid`.
+   - **12 Task Families:** `bar`, `line`, `pie`, `table`, `graph`, `geometry`, `clock`, `grid`, `detection`, `ocr_doc`, `ui_debug`, `moderation`.
    - **Difficulty Knobs (`DifficultyKnobs`):** `n_elements`, `min_value_gap`, `clutter_level`, `n_distractors`, `font_family`, `palette`, `rotation_deg`, `legend_pos`, `axis_mode` (`normal`, `truncated`, `log`, `dual`), `question_depth`.
 
 2. **Dual-Path Verification (`src/vtf/verify/`)**

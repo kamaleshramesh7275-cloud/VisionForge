@@ -19,7 +19,12 @@ from vtf.verify.ambiguity import check_distinct_labels, check_unique_extrema
 from vtf.verify.cv_ocr import color_mask, decode_png, ocr_extract_tokens
 from vtf.verify.svg_inspector import element_bbox, element_points, find_elements_by_id_prefix
 
-NODE_NAMES = ["Start", "Auth", "Cache", "Queue", "Worker", "Store", "Alert", "End"]
+NODE_NAMES = ["Gateway", "AuthSvc", "Cache", "Broker", "Worker", "Catalog", "Monitor", "Sink"]
+GRAPH_TITLES = [
+    "Microservice Request Topology",
+    "Streaming ETL Pipeline DAG",
+    "Zero-Trust Service Dependency Graph",
+]
 NODE_COLOR = "#1f77b4"
 ARROW_TIP_COLOR = "#d62728"
 
@@ -139,7 +144,7 @@ class GraphFamily(TaskFamily):
     name = "graph"
 
     def make_title(self, seed: int, knobs: DifficultyKnobs) -> str:
-        return "Service Dependency Flowchart"
+        return GRAPH_TITLES[seed % len(GRAPH_TITLES)]
 
     def sample_payload(self, seed: int, knobs: DifficultyKnobs) -> dict[str, Any]:
         py_rng, _ = make_rng(seed)

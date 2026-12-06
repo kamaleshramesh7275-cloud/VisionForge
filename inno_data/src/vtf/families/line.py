@@ -24,13 +24,19 @@ from vtf.verify.cv_ocr import color_mask, decode_png, ocr_extract_tokens
 from vtf.verify.svg_inspector import element_bbox, element_points, find_elements_by_id_prefix
 
 LINE_TITLES = [
-    "Weekly Latency Trend Across Regions",
-    "Monthly Energy Output by Grid",
-    "Sensor Readings Over Time",
-    "Quarterly Throughput Trajectory",
+    "Weekly P95 Latency Trend by Service (ms)",
+    "Monthly Grid Energy Output by Region (MWh)",
+    "Quarterly Revenue Growth by Segment ($M)",
+    "Sprint Deployment Velocity Across Clusters",
+    "Model Evaluation Score Trajectory (%)",
 ]
 
-SERIES_NAMES = ["Core", "Edge", "Relay", "Backup", "Cluster"]
+SERIES_POOLS = [
+    ["Gateway", "AuthSvc", "Ingest", "Worker", "Replica"],
+    ["NAMER", "EMEA", "APAC", "LATAM", "ANZ"],
+    ["Primary", "Canary", "Shadow", "Fallback", "Edge"],
+]
+SERIES_NAMES = SERIES_POOLS[0]
 
 
 class LinePayload(BaseModel):
@@ -161,7 +167,8 @@ class LineFamily(TaskFamily):
         n_pts = max(4, min(knobs.n_elements, 10))
         x_labels = [f"T{i + 1}" for i in range(n_pts)]
         n_series = min(3, 1 + (1 if knobs.n_distractors > 0 or knobs.question_depth in ("comparison", "multi_hop") else 0) + (1 if knobs.n_distractors >= 2 else 0))
-        s_names = list(SERIES_NAMES[:n_series])
+        s_pool = SERIES_POOLS[seed % len(SERIES_POOLS)]
+        s_names = list(s_pool[:n_series])
 
         gap = max(4.0, float(knobs.min_value_gap))
         series_values: list[list[float]] = []

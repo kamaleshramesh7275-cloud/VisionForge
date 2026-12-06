@@ -32,18 +32,21 @@ from vtf.verify.svg_inspector import (
 )
 
 CATEGORY_POOLS = [
-    ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu"],
-    ["North", "South", "East", "West", "Central", "Coastal", "Highland", "Valley", "Metro", "Rural", "Island", "Border"],
-    ["Solar", "Wind", "Hydro", "Nuclear", "Gas", "Coal", "Bio", "Geo", "Tidal", "Wave", "Grid", "Storage"],
+    ["us-east", "us-west", "eu-west", "eu-cent", "ap-south", "ap-east", "ca-cent", "sa-east", "me-cent", "af-south"],
+    ["Compute", "Storage", "Network", "Security", "Analytics", "Platform", "Identity", "Support", "Routing", "Caching"],
+    ["MMLU", "GSM8K", "MMMU", "DocVQA", "ChartQA", "MathVista", "OCRBench", "RealWorld", "LogicQA", "InfoVQA"],
+    ["Solar", "Wind", "Hydro", "Nuclear", "Gas", "Geothermal", "Biomass", "Tidal", "Storage", "Grid"],
+    ["North", "South", "East", "West", "Central", "Coastal", "Highland", "Metro", "Valley", "Border"],
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 ]
 
 BAR_TITLES = [
-    "Quarterly Output by Division",
-    "Sensor Throughput Across Stations",
-    "Annual Capacity by Source",
-    "Regional Shipment Volume",
-    "Monthly Active Deployments",
+    "Regional Cloud Throughput (k req/s)",
+    "Q4 Infrastructure Spend by Service ($k)",
+    "Multimodal Benchmark Accuracy (%)",
+    "Annual Renewable Capacity by Source (MWh)",
+    "Regional Fulfillment Volume (k units)",
+    "Monthly Production Deployments",
 ]
 
 

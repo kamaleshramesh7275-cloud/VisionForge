@@ -343,7 +343,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_gen = sub.add_parser("generate", help="Generate and verify synthetic visual benchmark samples")
-    p_gen.add_argument("--count", type=int, default=40)
+    p_gen.add_argument("--count", type=int, default=120)
     p_gen.add_argument("--seed", type=int, default=100)
     p_gen.add_argument("--families", type=str, default="all")
     p_gen.add_argument("--out", type=str, default=str(DEFAULT_ARTIFACTS_DIR / "benchmark"))
@@ -352,10 +352,10 @@ def main() -> None:
 
     p_eval = sub.add_parser("eval", help="Run staircase, counterfactual, invariance, axis-trap, and heatmap evaluations")
     p_eval.add_argument("--models", nargs="+", default=["mock:strong", "mock:medium", "mock:weak"])
-    p_eval.add_argument("--families", type=str, default="bar,line,pie,clock,geometry,grid")
-    p_eval.add_argument("--staircase-steps", type=int, default=12)
-    p_eval.add_argument("--cf-per-family", type=int, default=2)
-    p_eval.add_argument("--heatmap-samples", type=int, default=2)
+    p_eval.add_argument("--families", type=str, default="bar,line,pie,clock,geometry,grid,graph,detection,ui_debug,moderation")
+    p_eval.add_argument("--staircase-steps", type=int, default=14)
+    p_eval.add_argument("--cf-per-family", type=int, default=3)
+    p_eval.add_argument("--heatmap-samples", type=int, default=3)
     p_eval.add_argument("--seed", type=int, default=200)
     p_eval.add_argument("--out", type=str, default=str(DEFAULT_ARTIFACTS_DIR / "eval"))
     p_eval.set_defaults(func=cmd_eval)

@@ -18,7 +18,12 @@ from vtf.families.base import TaskFamily, register_family
 from vtf.verify.ambiguity import check_distinct_labels, check_min_numeric_gap
 from vtf.verify.cv_ocr import decode_png, ocr_extract_tokens, tesseract_available
 
-FIELD_NAMES = ["Compute", "Storage", "Bandwidth", "Support", "Licensing", "Backup"]
+FIELD_POOLS = [
+    ["Compute", "Storage", "Egress", "Support", "License", "Backup", "Monitoring", "Gateway"],
+    ["Platform", "Inference", "VectorDB", "Security", "Audit", "Compliance", "Training", "Hosting"],
+    ["Consulting", "Integration", "Analytics", "Onboarding", "SLA", "Telemetry", "Archive", "Failover"],
+]
+FIELD_NAMES = FIELD_POOLS[0]
 
 
 class OcrDocPayload(BaseModel):
@@ -92,12 +97,13 @@ class OcrDocFamily(TaskFamily):
     name = "ocr_doc"
 
     def make_title(self, seed: int, knobs: DifficultyKnobs) -> str:
-        return f"INVOICE #{1000 + (seed % 9000)}"
+        return f"ENTERPRISE INVOICE #2026-{1000 + (seed % 9000)}"
 
     def sample_payload(self, seed: int, knobs: DifficultyKnobs) -> dict[str, Any]:
         py_rng, _ = make_rng(seed)
-        n = max(3, min(knobs.n_elements, len(FIELD_NAMES)))
-        fields = list(FIELD_NAMES[:n])
+        pool = FIELD_POOLS[seed % len(FIELD_POOLS)]
+        n = max(3, min(knobs.n_elements, len(pool)))
+        fields = list(pool[:n])
         gap = max(5, int(round(knobs.min_value_gap)))
         vals = [100 + i * gap + py_rng.randint(0, 4) for i in range(n)]
         py_rng.shuffle(vals)

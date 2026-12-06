@@ -19,8 +19,15 @@ from vtf.verify.ambiguity import check_distinct_labels, check_min_numeric_gap
 from vtf.verify.cv_ocr import decode_png, ocr_crop_text, ocr_extract_tokens, tesseract_available
 from vtf.verify.svg_inspector import element_bbox, extract_svg_texts, find_elements_by_id_prefix
 
-ROW_LABELS = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa"]
-COL_HEADERS = ["Item", "Sales", "Units", "Margin", "Cost"]
+ROW_LABELS = ["Atlas", "Beacon", "Cobalt", "Delta", "Echo", "Falcon", "Granite", "Helios", "Indigo", "Juno"]
+COL_HEADERS = ["Unit", "Revenue", "Volume", "Margin", "Cost"]
+
+TABLE_SCHEMAS = [
+    ("Quarterly Business Unit Performance", ["Unit", "Revenue", "Volume", "Margin", "Cost"]),
+    ("Production Cluster Telemetry", ["Cluster", "QPS", "P95_ms", "CPU_pct", "Errors"]),
+    ("Regional Supply Chain Metrics", ["Hub", "Shipped", "Backlog", "OnTime", "Freight"]),
+    ("Clinical Assay Summary", ["Cohort", "Enrolled", "Active", "Response", "Score"]),
+]
 
 
 class TablePayload(BaseModel):
@@ -105,13 +112,14 @@ class TableFamily(TaskFamily):
     name = "table"
 
     def make_title(self, seed: int, knobs: DifficultyKnobs) -> str:
-        return "Operations Summary Table"
+        return TABLE_SCHEMAS[seed % len(TABLE_SCHEMAS)][0]
 
     def sample_payload(self, seed: int, knobs: DifficultyKnobs) -> dict[str, Any]:
         py_rng, _ = make_rng(seed)
         n_rows = max(3, min(knobs.n_elements, len(ROW_LABELS), 8))
         n_num_cols = min(4, 2 + (1 if knobs.n_distractors > 0 else 0) + (1 if knobs.clutter_level >= 0.5 else 0))
-        headers = list(COL_HEADERS[: n_num_cols + 1])
+        schema_cols = TABLE_SCHEMAS[seed % len(TABLE_SCHEMAS)][1]
+        headers = list(schema_cols[: n_num_cols + 1])
         row_labels = list(ROW_LABELS[:n_rows])
 
         gap = max(2, int(round(min(knobs.min_value_gap, 12.0))))

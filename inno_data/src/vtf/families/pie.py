@@ -21,16 +21,17 @@ from vtf.verify.cv_ocr import color_mask, decode_png, ocr_extract_tokens
 from vtf.verify.svg_inspector import element_points, find_elements_by_id_prefix, polygon_area_svg
 
 PIE_CATEGORIES = [
-    ["Cloud", "Mobile", "Edge", "Core", "Security", "Data", "Ops", "AI", "IoT", "Web"],
+    ["Compute", "Storage", "Network", "Security", "Analytics", "Observability", "AI/ML", "Database", "Auth", "CDN"],
+    ["Enterprise", "MidMarket", "SMB", "SelfServe", "PublicSec", "Partner", "OEM", "Academic", "Gov", "Direct"],
+    ["Timeout", "AuthErr", "RateLimit", "Schema", "Network", "OOM", "DiskFull", "DNS", "TLS", "Config"],
     ["Retail", "Health", "Finance", "Energy", "Media", "Transit", "Edu", "Agri", "Gov", "Tech"],
-    ["Red", "Blue", "Green", "Amber", "Violet", "Teal", "Coral", "Slate", "Gold", "Cyan"],
 ]
 
 PIE_TITLES = [
-    "Market Share Distribution (%)",
-    "Compute Budget Allocation (%)",
-    "Survey Response Breakdown (%)",
-    "Incident Root-Cause Share (%)",
+    "Cloud Infrastructure Cost Allocation (%)",
+    "Annual Recurring Revenue Mix (%)",
+    "Production Incident Root-Cause Share (%)",
+    "Enterprise Sector Distribution (%)",
 ]
 
 
