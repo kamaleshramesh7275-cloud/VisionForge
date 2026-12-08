@@ -55,3 +55,10 @@ def test_api_keys_and_verify_edited_spec() -> None:
     assert v.status_code == 200
     assert v.json()["spec"]["title"] == "Edited Live Spec Title"
     assert v.json()["verification"]["passed"] is True
+
+
+def test_api_run_dataset() -> None:
+    r = client.get("/api/runs/dataset?limit=10")
+    assert r.status_code == 200
+    body = r.json()
+    assert "total" in body and "items" in body

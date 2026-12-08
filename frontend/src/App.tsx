@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Activity, Cpu, Database, GitCompare, Key, Layers, ShieldCheck, X } from "lucide-react";
+import { Activity, Compass, Cpu, Database, GitCompare, Key, Layers, ShieldCheck, X } from "lucide-react";
 import { api } from "./api";
 import { AuditTab } from "./components/AuditTab";
 import { DiagnosticsTab } from "./components/DiagnosticsTab";
@@ -7,6 +7,7 @@ import { DiffTab } from "./components/DiffTab";
 import { FactoryTab } from "./components/FactoryTab";
 import { OverviewTab } from "./components/OverviewTab";
 import { SweepHubTab } from "./components/SweepHubTab";
+import { TourBanner, WALKTHROUGH_STEPS, WelcomeModal } from "./components/WalkthroughModal";
 import type { HealthInfo, KeyStatusMap, ModelEntry, RunInfo, SweepJob } from "./types";
 
 const TABS = [
@@ -37,6 +38,46 @@ export function App() {
   const [keyStatus, setKeyStatus] = useState<KeyStatusMap>({});
   const [keyInputs, setKeyInputs] = useState<Record<string, string>>({});
   const [savingKeys, setSavingKeys] = useState(false);
+
+  const [showWelcome, setShowWelcome] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("vtf_walkthrough_seen") !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const [tourActive, setTourActive] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+
+  const startTour = () => {
+    try {
+      localStorage.setItem("vtf_walkthrough_seen", "1");
+    } catch {
+      // ignore storage errors
+    }
+    setShowWelcome(false);
+    setTourStep(0);
+    setTourActive(true);
+    setTab(WALKTHROUGH_STEPS[0].tab);
+  };
+
+  const skipWelcome = () => {
+    try {
+      localStorage.setItem("vtf_walkthrough_seen", "1");
+    } catch {
+      // ignore storage errors
+    }
+    setShowWelcome(false);
+  };
+
+  const goToTourStep = (nextIdx: number) => {
+    if (nextIdx >= WALKTHROUGH_STEPS.length || nextIdx < 0) {
+      setTourActive(false);
+      return;
+    }
+    setTourStep(nextIdx);
+    setTab(WALKTHROUGH_STEPS[nextIdx].tab);
+  };
 
   const loadAll = useCallback(async (runIdOverride?: string) => {
     const [h, rList, mList, sList, kMap] = await Promise.all([
@@ -180,6 +221,14 @@ export function App() {
             </div>
 
             <button
+              onClick={startTour}
+              className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              Guided Tour
+            </button>
+
+            <button
               onClick={() => setShowKeysModal(true)}
               className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#101622] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
             >
@@ -212,6 +261,16 @@ export function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Guided Walkthrough Banner */}
+      {tourActive && (
+        <TourBanner
+          stepIndex={tourStep}
+          onPrev={() => goToTourStep(tourStep - 1)}
+          onNext={() => goToTourStep(tourStep + 1)}
+          onClose={() => setTourActive(false)}
+        />
       )}
 
       {/* Navigation */}
@@ -321,6 +380,7 @@ export function App() {
           </div>
         </div>
       )}
+      <WelcomeModal open={showWelcome} onAccept={startTour} onSkip={skipWelcome} />
     </div>
   );
 }

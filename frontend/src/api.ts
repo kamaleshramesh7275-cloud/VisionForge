@@ -25,6 +25,14 @@ export const api = {
     req<Record<string, any>>(`/api/runs/report${runId ? `?run_id=${encodeURIComponent(runId)}` : ""}`),
   runDiversity: (runId?: string) =>
     req<Record<string, any>>(`/api/runs/diversity${runId ? `?run_id=${encodeURIComponent(runId)}` : ""}`),
+  runDataset: (params?: { family?: string; depth?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.family && params.family !== "all") q.set("family", params.family);
+    if (params?.depth && params.depth !== "all") q.set("depth", params.depth);
+    if (params?.limit) q.set("limit", String(params.limit));
+    const qs = q.toString();
+    return req<{ total: number; items: any[] }>(`/api/runs/dataset${qs ? `?${qs}` : ""}`);
+  },
   sweeps: () => req<SweepJob[]>("/api/sweeps"),
   startSweep: (payload: Record<string, any>) =>
     req<{ run_name: string; status: string }>("/api/sweeps", {

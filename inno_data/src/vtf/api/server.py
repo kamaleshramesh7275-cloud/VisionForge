@@ -151,6 +151,50 @@ def get_run_diversity(run_id: str | None = None) -> dict[str, Any]:
     return json.loads(Path(target.diversity_path).read_text(encoding="utf-8"))  # type: ignore[arg-type]
 
 
+@app.get("/api/runs/dataset")
+def get_run_dataset(
+    run_id: str | None = None,
+    family: str | None = None,
+    depth: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict[str, Any]:
+    runs = [r for r in discover_runs(DEFAULT_ARTIFACTS_DIR) if r.dataset_path]
+    if not runs:
+        return {"total": 0, "items": []}
+    target = next((r for r in runs if r.run_id == run_id), runs[0])
+    ds_path = Path(target.dataset_path)  # type: ignore[arg-type]
+    items: list[dict[str, Any]] = []
+    total = 0
+    for line in ds_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        fam = rec["spec"]["family"]
+        dep = rec["spec"]["knobs"]["question_depth"]
+        if family and family != "all" and fam != family:
+            continue
+        if depth and depth != "all" and dep != depth:
+            continue
+        total += 1
+        if len(items) < limit:
+            items.append(
+                {
+                    "sample_id": rec["sample_id"],
+                    "family": fam,
+                    "depth": dep,
+                    "title": rec["spec"]["title"],
+                    "prompt": rec["spec"]["question"]["prompt"],
+                    "gold_answer": rec["spec"]["question"]["gold_answer"],
+                    "svg_answer": rec["verification"].get("svg_answer"),
+                    "cv_ocr_answer": rec["verification"].get("cv_ocr_answer"),
+                    "passed": rec["verification"].get("passed"),
+                    "png_path": rec.get("png_path"),
+                    "png_sha256": rec.get("png_sha256"),
+                }
+            )
+    return {"run_id": target.run_id, "total": total, "items": items}
+
+
 @app.get("/api/settings/keys")
 def get_keys() -> dict[str, Any]:
     return get_runtime_key_status()

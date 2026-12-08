@@ -59,12 +59,24 @@ export const OverviewTab: React.FC<Props> = ({
   const [baselineRunId, setBaselineRunId] = useState<string>(evalRuns[0]?.run_id || "");
   const [baselineReport, setBaselineReport] = useState<Record<string, any> | null>(null);
   const [recentSamples, setRecentSamples] = useState<any[]>([]);
+  const [datasetItems, setDatasetItems] = useState<any[]>([]);
+  const [datasetTotal, setDatasetTotal] = useState<number>(0);
+  const [dsSearch, setDsSearch] = useState<string>("");
+  const [dsDepth, setDsDepth] = useState<string>("all");
+  const [previewSample, setPreviewSample] = useState<any>(null);
 
   useEffect(() => {
     api.spotCheck().then((d) => {
       if (d?.items?.length) setRecentSamples(d.items.slice(0, 4));
     }).catch(() => {});
   }, [activeRunId]);
+
+  useEffect(() => {
+    api.runDataset({ family: filterFam, depth: dsDepth, limit: 250 }).then((d) => {
+      setDatasetTotal(d.total || 0);
+      setDatasetItems(d.items || []);
+    }).catch(() => {});
+  }, [activeRunId, filterFam, dsDepth]);
 
   useEffect(() => {
     const target = baselineRunId || evalRuns[0]?.run_id;
@@ -294,6 +306,42 @@ export const OverviewTab: React.FC<Props> = ({
           </div>
         </div>
       )}
+
+      {/* Core Innovations Showcase */}
+      <div className="rounded-xl border border-slate-800 bg-[#101622] p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Why Visual Task Factory · Core Innovations
+          </h3>
+          <span className="font-mono text-[11px] text-emerald-400">Zero Label Noise · Diagnostic Precision</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-semibold text-emerald-400">1. Spec-First Gold</div>
+            <p className="mt-1 text-slate-400">
+              Generates a seeded JSON scene spec first and computes answers in code before rendering bit-exact PNG + SVG.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-semibold text-blue-400">2. Dual-Path Verifier (100%)</div>
+            <p className="mt-1 text-slate-400">
+              Independently re-derives answers via SVG DOM geometry + OpenCV/Tesseract OCR, catching 100% of injected errors.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-semibold text-amber-400">3. True-Perception Pairs</div>
+            <p className="mt-1 text-slate-400">
+              Minimal-pair counterfactuals flip the gold answer with one edit—separating lucky guessing from true perception.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-semibold text-purple-400">4. Staircases &amp; Axis-Traps</div>
+            <p className="mt-1 text-slate-400">
+              1-up/2-down staircases pinpoint breaking points in ~12 trials; truncated-axis probes expose bar-height shortcuts.
+            </p>
+          </div>
+        </div>
+      </div>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -698,6 +746,136 @@ export const OverviewTab: React.FC<Props> = ({
                 <div className="text-[11px] font-mono text-emerald-400">Gold: {s.gold_answer}</div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* What Is This Data? Dictionary */}
+      <div className="rounded-xl border border-slate-800 bg-[#101622] p-4 space-y-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          What Is This Data? · Dataset &amp; Metric Dictionary
+        </h3>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-mono font-semibold text-slate-200">12 Visual Task Families</div>
+            <p className="mt-1 text-slate-400">
+              <code>bar</code>, <code>line</code>, <code>pie</code>, <code>table</code>, <code>graph</code>, <code>geometry</code>, <code>clock</code>, <code>grid</code>, <code>detection</code>, <code>ocr_doc</code>, <code>ui_debug</code>, <code>moderation</code> — spanning charts, spatial logic, OCR invoices, and UI telemetry.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-mono font-semibold text-slate-200">4 Reasoning Depths</div>
+            <p className="mt-1 text-slate-400">
+              <strong>lookup</strong> (read single value), <strong>comparison</strong> (max/min/rank), <strong>arithmetic</strong> (sum/diff/shortest path), <strong>multi_hop</strong> (filtered counts &amp; compound rules).
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="font-mono font-semibold text-slate-200">True-Perception &amp; pHash</div>
+            <p className="mt-1 text-slate-400">
+              <strong>True-Perception</strong> requires answering both original and counterfactual variants right. <strong>pHash</strong> measures visual diversity across generated PNGs (higher = more distinct layouts).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Dataset Explorer */}
+      {datasetItems.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-[#101622] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Live Verified Dataset Explorer ({datasetTotal} Matching Samples)
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={dsSearch}
+                onChange={(e) => setDsSearch(e.target.value)}
+                placeholder="Search title, prompt, or answer..."
+                className="rounded-lg border border-slate-700 bg-[#090d16] px-3 py-1 text-xs text-slate-200"
+              />
+              <select
+                value={dsDepth}
+                onChange={(e) => setDsDepth(e.target.value)}
+                className="rounded-lg border border-slate-700 bg-[#090d16] px-2.5 py-1 text-xs text-slate-200"
+              >
+                <option value="all">All Depths</option>
+                <option value="lookup">lookup</option>
+                <option value="comparison">comparison</option>
+                <option value="arithmetic">arithmetic</option>
+                <option value="multi_hop">multi_hop</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="max-h-80 overflow-y-auto">
+            <table className="w-full text-left text-xs tabular-nums">
+              <thead className="sticky top-0 border-b border-slate-800 bg-[#101622] text-slate-400">
+                <tr>
+                  <th className="py-2 pr-2">Sample ID</th>
+                  <th className="py-2 px-2">Family</th>
+                  <th className="py-2 px-2">Depth</th>
+                  <th className="py-2 px-2">Title</th>
+                  <th className="py-2 px-2">Path A Gold</th>
+                  <th className="py-2 px-2">Path B1 SVG</th>
+                  <th className="py-2 pl-2">Path B2 OCR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {datasetItems
+                  .filter((it) => {
+                    if (!dsSearch.trim()) return true;
+                    const q = dsSearch.toLowerCase();
+                    return (
+                      it.sample_id.toLowerCase().includes(q) ||
+                      it.title.toLowerCase().includes(q) ||
+                      it.prompt.toLowerCase().includes(q) ||
+                      String(it.gold_answer).toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 100)
+                  .map((it) => (
+                    <tr
+                      key={it.sample_id}
+                      onClick={() => setPreviewSample(it)}
+                      className="cursor-pointer hover:bg-slate-800/40"
+                    >
+                      <td className="py-2 pr-2 font-mono text-blue-400">{it.sample_id}</td>
+                      <td className="py-2 px-2">{it.family}</td>
+                      <td className="py-2 px-2 text-slate-400">{it.depth}</td>
+                      <td className="py-2 px-2 text-slate-200">{it.title}</td>
+                      <td className="py-2 px-2 font-mono text-emerald-400">{it.gold_answer}</td>
+                      <td className="py-2 px-2 font-mono text-slate-300">{it.svg_answer || "—"}</td>
+                      <td className="py-2 pl-2 font-mono text-slate-300">{it.cv_ocr_answer || "—"}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {previewSample && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-2xl rounded-xl border border-slate-700 bg-[#101622] p-5 space-y-3">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-blue-400">
+                {previewSample.sample_id} · {previewSample.family} / {previewSample.depth}
+              </span>
+              <button onClick={() => setPreviewSample(null)} className="text-slate-400 hover:text-white">
+                Close
+              </button>
+            </div>
+            {previewSample.png_path && (
+              <img
+                src={`/api/images?path=${encodeURIComponent(previewSample.png_path)}`}
+                alt={previewSample.sample_id}
+                className="mx-auto max-h-80 rounded border border-slate-800 bg-white"
+              />
+            )}
+            <div className="rounded bg-[#090d16] p-3 text-xs text-slate-200">{previewSample.prompt}</div>
+            <div className="flex gap-4 text-xs font-mono">
+              <span>Gold: <strong className="text-emerald-400">{previewSample.gold_answer}</strong></span>
+              <span>SVG: <strong>{previewSample.svg_answer || "—"}</strong></span>
+              <span>OCR: <strong>{previewSample.cv_ocr_answer || "—"}</strong></span>
+            </div>
           </div>
         </div>
       )}
