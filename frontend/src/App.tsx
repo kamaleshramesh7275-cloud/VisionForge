@@ -131,19 +131,36 @@ export function App() {
     return () => es.close();
   }, [runningSweep?.run_name, loadAll]);
 
+  const handleInitDemo = async () => {
+    await api.startSweep({
+      run_name: `demo_${Date.now()}`,
+      models: ["mock:strong", "mock:medium", "mock:weak"],
+      families: ["bar", "line", "pie", "clock", "geometry", "grid"],
+      generate_count: 24,
+      staircase_steps: 8,
+      cf_per_family: 2,
+      inv_per_family: 1,
+      heatmap_samples: 1,
+    });
+    await loadAll();
+  };
+
   const handleQuickSweep = async () => {
     const realReady = models
       .filter((m) => m.is_real && (m.status === "ready" || m.status === "local" || m.status === "custom"))
       .map((m) => m.spec);
     const chosenModels =
-      realReady.length > 0 ? realReady.slice(0, 3) : ["mock:strong", "mock:medium", "mock:weak"];
+      realReady.length > 0 ? realReady.slice(0, 2) : ["mock:strong", "mock:medium", "mock:weak"];
 
     await api.startSweep({
       run_name: `sweep_${Date.now()}`,
       models: chosenModels,
-      families: ["bar", "line", "pie", "clock", "geometry", "grid", "graph", "detection", "ui_debug", "moderation"],
-      generate_count: 60,
-      staircase_steps: 12,
+      families: ["bar", "line", "pie", "clock", "geometry", "grid"],
+      generate_count: 24,
+      staircase_steps: 8,
+      cf_per_family: 1,
+      inv_per_family: 1,
+      heatmap_samples: 1,
     });
     await loadAll();
   };
@@ -304,7 +321,7 @@ export function App() {
             activeRunId={activeRunId}
             minTpSla={minTpSla}
             maxTrapSla={maxTrapSla}
-            onQuickSweep={handleQuickSweep}
+            onQuickSweep={handleInitDemo}
             onNavigate={(nextTab) => setTab(nextTab)}
           />
         )}

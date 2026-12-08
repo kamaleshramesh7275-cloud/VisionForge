@@ -95,6 +95,16 @@ def execute_sweep_sync(cfg: SweepConfig, artifacts_dir: Path = DEFAULT_ARTIFACTS
             passed_pngs: list[bytes] = []
 
             for idx in range(cfg.generate_count):
+                if idx % 3 == 0:
+                    pct = 5.0 + (17.0 * idx / max(1, cfg.generate_count))
+                    _write_progress(
+                        run_dir,
+                        "running",
+                        pct,
+                        f"Generating verified tasks ({idx + 1}/{cfg.generate_count})...",
+                        completed,
+                        n_models,
+                    )
                 fname = all_fams[idx % len(all_fams)]
                 depth = depths[(idx // len(all_fams)) % len(depths)]
                 knobs = DifficultyKnobs(
@@ -169,12 +179,16 @@ def execute_sweep_sync(cfg: SweepConfig, artifacts_dir: Path = DEFAULT_ARTIFACTS
 
         for idx, m_spec in enumerate(cfg.models):
             pct_base = 25.0 + (70.0 * idx / n_models)
-            _write_progress(run_dir, "running", pct_base, f"Evaluating {m_spec}...", completed, n_models)
+            pct_span = 70.0 / n_models
+            _write_progress(run_dir, "running", pct_base, f"[{m_spec}] Running adaptive staircase...", completed, n_models)
             cl = create_adapter(m_spec)
             sc_rep = run_adaptive_staircase(cl, eval_fams[0], knob_name=cfg.staircase_knob, max_steps=cfg.staircase_steps, base_seed=cfg.seed)
+            _write_progress(run_dir, "running", pct_base + pct_span * 0.25, f"[{m_spec}] Evaluating counterfactuals...", completed, n_models)
             cf_rep = evaluate_counterfactuals(cl, cf_pairs)
+            _write_progress(run_dir, "running", pct_base + pct_span * 0.50, f"[{m_spec}] Evaluating invariance & axis traps...", completed, n_models)
             inv_rep = evaluate_invariance(cl, inv_pairs)
             trap_rep = evaluate_axis_traps(cl, trap_pairs)
+            _write_progress(run_dir, "running", pct_base + pct_span * 0.75, f"[{m_spec}] Running 2D failure heatmap...", completed, n_models)
             hm_rep = run_failure_heatmap(cl, eval_fams, samples_per_cell=cfg.heatmap_samples, base_seed=cfg.seed + 500)
             gen_rep = evaluate_generation_and_editing(cl)
             diag = build_diagnostic_card(cl.model_name, cf_rep, inv_rep, trap_rep, cf_specs=cf_specs)

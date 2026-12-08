@@ -221,7 +221,7 @@ async def stream_sweep(run_name: str) -> StreamingResponse:
     run_dir = DEFAULT_ARTIFACTS_DIR / "runs" / run_name
 
     async def _gen():
-        for _ in range(180):
+        for _ in range(600):
             prog = read_sweep_progress(run_dir)
             if prog:
                 yield f"data: {json.dumps(prog)}\n\n"
