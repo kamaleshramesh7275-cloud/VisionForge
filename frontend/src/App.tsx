@@ -240,9 +240,13 @@ export function App() {
           <OverviewTab
             report={report}
             diversity={diversity}
+            health={health}
+            runs={runs}
+            activeRunId={activeRunId}
             minTpSla={minTpSla}
             maxTrapSla={maxTrapSla}
             onQuickSweep={handleQuickSweep}
+            onNavigate={(nextTab) => setTab(nextTab)}
           />
         )}
         {tab === "sweeps" && (

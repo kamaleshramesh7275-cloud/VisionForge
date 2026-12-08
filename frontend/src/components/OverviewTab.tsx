@@ -1,11 +1,14 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
+  Pie,
+  PieChart,
   PolarAngleAxis,
   PolarGrid,
   PolarRadiusAxis,
@@ -17,29 +20,61 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { api } from "../api";
+import type { HealthInfo, RunInfo } from "../types";
 
 interface Props {
   report: Record<string, any>;
   diversity: Record<string, any>;
+  health: HealthInfo | null;
+  runs: RunInfo[];
+  activeRunId: string;
   minTpSla: number;
   maxTrapSla: number;
   onQuickSweep: () => void;
+  onNavigate: (tab: "factory" | "diagnostics" | "diff") => void;
 }
 
 const MODEL_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ef4444"];
+const FAIL_COLORS = ["#ef4444", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899"];
 
 export const OverviewTab: React.FC<Props> = ({
   report,
   diversity,
+  health,
+  runs,
+  activeRunId,
   minTpSla,
   maxTrapSla,
   onQuickSweep,
+  onNavigate,
 }) => {
   const modelsMap: Record<string, any> = report?.models || {};
   const modelNames = Object.keys(modelsMap);
   const [focusModel, setFocusModel] = useState<string>(modelNames[0] || "");
   const [filterFam, setFilterFam] = useState<string>("all");
   const [selectedTrial, setSelectedTrial] = useState<any>(null);
+
+  const evalRuns = runs.filter((r) => r.eval_report_path && r.run_id !== activeRunId);
+  const [baselineRunId, setBaselineRunId] = useState<string>(evalRuns[0]?.run_id || "");
+  const [baselineReport, setBaselineReport] = useState<Record<string, any> | null>(null);
+  const [recentSamples, setRecentSamples] = useState<any[]>([]);
+
+  useEffect(() => {
+    api.spotCheck().then((d) => {
+      if (d?.items?.length) setRecentSamples(d.items.slice(0, 4));
+    }).catch(() => {});
+  }, [activeRunId]);
+
+  useEffect(() => {
+    const target = baselineRunId || evalRuns[0]?.run_id;
+    if (!target) {
+      setBaselineReport(null);
+      return;
+    }
+    if (!baselineRunId) setBaselineRunId(target);
+    api.runReport(target).then(setBaselineReport).catch(() => setBaselineReport(null));
+  }, [baselineRunId, evalRuns.length]);
 
   const activeModel = modelsMap[focusModel] ? focusModel : modelNames[0] || "";
   const primary = modelsMap[activeModel] || {};
@@ -79,6 +114,78 @@ export const OverviewTab: React.FC<Props> = ({
       }));
   }, [diversity, filterFam]);
 
+  // Reasoning depth breakdown across models from heatmap.cells
+  const depthData = useMemo(() => {
+    const depths = ["lookup", "comparison", "arithmetic", "multi_hop"];
+    return depths.map((d) => {
+      const row: Record<string, any> = { depth: d };
+      modelNames.forEach((mn) => {
+        const cells = (modelsMap[mn]?.heatmap?.cells || []).filter((c: any) => c.row_label === d);
+        if (cells.length) {
+          const avg = cells.reduce((acc: number, c: any) => acc + Number(c.accuracy ?? 0), 0) / cells.length;
+          row[mn] = Number((100 * avg).toFixed(1));
+        } else {
+          row[mn] = 0;
+        }
+      });
+      return row;
+    });
+  }, [modelsMap, modelNames]);
+
+  // Axis-trap & Skin-flip vulnerability per model
+  const vulnerabilityData = useMemo(() => {
+    return modelNames.map((mn) => {
+      const m = modelsMap[mn];
+      return {
+        model: mn,
+        normalAxis: Number((100 * (m.axis_traps?.normal_accuracy ?? 0)).toFixed(1)),
+        truncatedAxis: Number((100 * (m.axis_traps?.truncated_accuracy ?? 0)).toFixed(1)),
+        skinFlip: Number((100 * (m.invariance?.skin_flip_rate ?? 0)).toFixed(1)),
+      };
+    });
+  }, [modelsMap, modelNames]);
+
+  // Failure taxonomy donut for focus model
+  const failurePieData = useMemo(() => {
+    const counts = primary?.diagnostic_card?.counts || {};
+    return Object.entries(counts)
+      .filter(([, v]) => Number(v) > 0)
+      .map(([name, value]) => ({ name, value: Number(value) }));
+  }, [primary]);
+
+  // Automated executive insights
+  const insights = useMemo(() => {
+    if (!modelNames.length) return null;
+    const sortedTp = [...modelNames].sort(
+      (a, b) =>
+        (modelsMap[b].counterfactuals?.true_perception_score ?? 0) -
+        (modelsMap[a].counterfactuals?.true_perception_score ?? 0)
+    );
+    const sortedBp = [...modelNames].sort(
+      (a, b) =>
+        (modelsMap[a].staircase_min_value_gap?.breaking_point ?? 999) -
+        (modelsMap[b].staircase_min_value_gap?.breaking_point ?? 999)
+    );
+    const hardestDepth = [...depthData].sort((a, b) => {
+      const avgA = modelNames.reduce((s, m) => s + (a[m] ?? 0), 0) / modelNames.length;
+      const avgB = modelNames.reduce((s, m) => s + (b[m] ?? 0), 0) / modelNames.length;
+      return avgA - avgB;
+    })[0];
+
+    const topModel = sortedTp[0];
+    const topTp = (100 * (modelsMap[topModel]?.counterfactuals?.true_perception_score ?? 0)).toFixed(1);
+    const bestBpModel = sortedBp[0];
+    const bestBp = modelsMap[bestBpModel]?.staircase_min_value_gap?.breaking_point ?? "—";
+    const domMode = primary?.diagnostic_card?.dominant_failure_mode || "none";
+
+    return {
+      topModel: `${topModel} (${topTp}%)`,
+      bestBp: `${bestBpModel} (gap ${bestBp})`,
+      hardestDepth: hardestDepth ? hardestDepth.depth : "N/A",
+      domMode,
+    };
+  }, [modelNames, modelsMap, depthData, primary]);
+
   if (modelNames.length === 0 && !diversity?.total_generated) {
     return (
       <div className="rounded-xl border border-slate-800 bg-[#101622] p-8 text-center">
@@ -107,48 +214,86 @@ export const OverviewTab: React.FC<Props> = ({
     ? `${(100 * primary.invariance.invariance_score).toFixed(1)}%`
     : "—";
   const bpVal = breakingPoint !== undefined ? String(breakingPoint) : "—";
-
   const familiesAvail = Object.keys(diversity?.knob_coverage?.family_x_depth || {});
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <label className="text-xs font-medium uppercase tracking-wider text-slate-400">
-            Focus Model
-          </label>
+      {/* System Telemetry Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0c121e] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-slate-400">
+          <span>
+            Task Families: <strong className="font-mono text-slate-200">{health?.families?.length ?? 12}</strong>
+          </span>
+          <span>
+            OCR Engine:{" "}
+            <strong className="font-mono text-slate-200">
+              {health?.tesseract_available ? "Tesseract Active" : "SVG-Primary"}
+            </strong>
+          </span>
+          <span>
+            Ready Models:{" "}
+            <strong className="font-mono text-slate-200">
+              {health?.ready_models_count ?? 0}/{health?.models_count ?? 0}
+            </strong>
+          </span>
+          <span>
+            Runs Discovered: <strong className="font-mono text-slate-200">{runs.length}</strong>
+          </span>
+          {diversity?.template_entropy_bits !== undefined && (
+            <span>
+              Template Entropy:{" "}
+              <strong className="font-mono text-emerald-400">
+                {Number(diversity.template_entropy_bits).toFixed(2)} bits
+              </strong>
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
           <select
             value={activeModel}
             onChange={(e) => setFocusModel(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-[#101622] px-3 py-1.5 text-sm text-slate-100"
+            className="rounded-lg border border-slate-700 bg-[#101622] px-2.5 py-1 text-xs text-slate-100"
           >
             {modelNames.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
+              <option key={m} value={m}>Focus: {m}</option>
             ))}
           </select>
-        </div>
-        {familiesAvail.length > 0 && (
-          <div className="flex items-center gap-3">
-            <label className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Filter Family
-            </label>
+          {familiesAvail.length > 0 && (
             <select
               value={filterFam}
               onChange={(e) => setFilterFam(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-[#101622] px-3 py-1.5 text-sm text-slate-100"
+              className="rounded-lg border border-slate-700 bg-[#101622] px-2.5 py-1 text-xs text-slate-100"
             >
               <option value="all">All Families</option>
               {familiesAvail.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
+                <option key={f} value={f}>{f}</option>
               ))}
             </select>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* Automated Executive Insights */}
+      {insights && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border border-slate-800 bg-[#101622] px-3.5 py-2.5 text-xs">
+            <span className="text-slate-400">Top Model: </span>
+            <span className="font-mono font-semibold text-emerald-400">{insights.topModel}</span>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#101622] px-3.5 py-2.5 text-xs">
+            <span className="text-slate-400">Tightest Threshold: </span>
+            <span className="font-mono font-semibold text-blue-400">{insights.bestBp}</span>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#101622] px-3.5 py-2.5 text-xs">
+            <span className="text-slate-400">Hardest Depth: </span>
+            <span className="font-mono font-semibold text-amber-400">{insights.hardestDepth}</span>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#101622] px-3.5 py-2.5 text-xs">
+            <span className="text-slate-400">Primary Vulnerability: </span>
+            <span className="font-mono font-semibold text-red-400">{insights.domMode}</span>
+          </div>
+        </div>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -227,7 +372,7 @@ export const OverviewTab: React.FC<Props> = ({
 
         <div className="rounded-xl border border-slate-800 bg-[#101622] p-4">
           <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Adaptive Staircase Trajectory · {activeModel}
+            Adaptive Staircase Trajectory · {activeModel} (Click dot to inspect)
           </h3>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -272,7 +417,31 @@ export const OverviewTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Charts Row 2 */}
+      {selectedTrial && (
+        <div className="rounded-xl border border-blue-500/30 bg-[#101622] p-4">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono font-semibold text-blue-400">
+              Staircase Trial #{selectedTrial.step} · {activeModel}
+            </span>
+            <button onClick={() => setSelectedTrial(null)} className="text-slate-400 hover:text-slate-200">
+              Close
+            </button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4 font-mono">
+            <div>Knob Value: <span className="text-slate-100">{selectedTrial.knob_value}</span></div>
+            <div>Gold: <span className="text-emerald-400">{selectedTrial.gold_answer ?? "—"}</span></div>
+            <div>Predicted: <span className="text-amber-300">{selectedTrial.predicted_answer ?? "—"}</span></div>
+            <div>
+              Verdict:{" "}
+              <span className={selectedTrial.correct ? "text-emerald-400" : "text-red-400"}>
+                {selectedTrial.correct ? "PASS" : "FAIL"}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Charts Row 2: Coverage + Leaderboard */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="rounded-xl border border-slate-800 bg-[#101622] p-4 lg:col-span-5">
           <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -333,7 +502,7 @@ export const OverviewTab: React.FC<Props> = ({
                             className={`rounded px-1.5 py-0.5 font-mono text-[9px] ${
                               isMock
                                 ? "bg-slate-800 text-slate-400"
-                                : "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                                : "border border-blue-500/30 bg-blue-500/15 text-blue-300"
                             }`}
                           >
                             {isMock ? "MOCK" : "LIVE VLM"}
@@ -368,26 +537,167 @@ export const OverviewTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {selectedTrial && (
-        <div className="rounded-xl border border-blue-500/30 bg-[#101622] p-4">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-mono font-semibold text-blue-400">
-              Staircase Trial #{selectedTrial.step} · {activeModel}
-            </span>
-            <button onClick={() => setSelectedTrial(null)} className="text-slate-400 hover:text-slate-200">
-              Close
+      {/* Charts Row 3: Depth Breakdown + Axis/Skin Vulnerability + Failure Pie */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="rounded-xl border border-slate-800 bg-[#101622] p-4">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Accuracy by Reasoning Depth (%)
+          </h3>
+          <div className="h-60">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={depthData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <XAxis dataKey="depth" stroke="#64748b" fontSize={10} />
+                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                {modelNames.map((mn, i) => (
+                  <Bar key={mn} dataKey={mn} fill={MODEL_COLORS[i % MODEL_COLORS.length]} radius={[3, 3, 0, 0]} />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#101622] p-4">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Axis-Trap &amp; Skin-Flip Vulnerability (%)
+          </h3>
+          <div className="h-60">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={vulnerabilityData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <XAxis dataKey="model" stroke="#64748b" fontSize={10} />
+                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Bar dataKey="normalAxis" name="Zero-Based Axis" fill="#10b981" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="truncatedAxis" name="Truncated Axis" fill="#f59e0b" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="skinFlip" name="Skin-Flip Rate" fill="#ef4444" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-[#101622] p-4">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Failure Taxonomy · {activeModel}
+          </h3>
+          <div className="h-60">
+            {failurePieData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={failurePieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="48%"
+                    innerRadius={42}
+                    outerRadius={72}
+                    paddingAngle={3}
+                  >
+                    {failurePieData.map((_entry, idx) => (
+                      <Cell key={idx} fill={FAIL_COLORS[idx % FAIL_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} />
+                  <Legend wrapperStyle={{ fontSize: 10 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                Zero categorized failures for {activeModel}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Run-vs-Run Regression Comparison */}
+      {evalRuns.length > 0 && baselineReport?.models && (
+        <div className="rounded-xl border border-slate-800 bg-[#101622] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Run-vs-Run Regression Diff
+            </h3>
+            <select
+              value={baselineRunId}
+              onChange={(e) => setBaselineRunId(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-[#090d16] px-2.5 py-1 text-xs text-slate-200"
+            >
+              {evalRuns.map((r) => (
+                <option key={r.run_id} value={r.run_id}>Baseline: {r.run_id}</option>
+              ))}
+            </select>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs tabular-nums">
+              <thead className="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th className="py-1.5">Model</th>
+                  <th className="py-1.5">Baseline True-Perc</th>
+                  <th className="py-1.5">Active True-Perc</th>
+                  <th className="py-1.5">Delta</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {modelNames
+                  .filter((m) => baselineReport.models[m])
+                  .map((m) => {
+                    const bTp = 100 * (baselineReport.models[m].counterfactuals?.true_perception_score ?? 0);
+                    const cTp = 100 * (modelsMap[m].counterfactuals?.true_perception_score ?? 0);
+                    const diff = cTp - bTp;
+                    return (
+                      <tr key={m}>
+                        <td className="py-2 font-mono">{m}</td>
+                        <td className="py-2">{bTp.toFixed(1)}%</td>
+                        <td className="py-2">{cTp.toFixed(1)}%</td>
+                        <td className={`py-2 font-semibold ${diff >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                          {diff >= 0 ? "+" : ""}
+                          {diff.toFixed(1)}%
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Verified Samples Strip */}
+      {recentSamples.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-[#101622] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Recent Verified Benchmark Samples
+            </h3>
+            <button
+              onClick={() => onNavigate("factory")}
+              className="text-xs font-medium text-blue-400 hover:underline"
+            >
+              Open Factory &amp; Data Studio →
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4 font-mono">
-            <div>Knob Value: <span className="text-slate-100">{selectedTrial.knob_value}</span></div>
-            <div>Gold: <span className="text-emerald-400">{selectedTrial.gold_answer ?? "—"}</span></div>
-            <div>Predicted: <span className="text-amber-300">{selectedTrial.predicted_answer ?? "—"}</span></div>
-            <div>
-              Verdict:{" "}
-              <span className={selectedTrial.correct ? "text-emerald-400" : "text-red-400"}>
-                {selectedTrial.correct ? "PASS" : "FAIL"}
-              </span>
-            </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {recentSamples.map((s) => (
+              <div key={s.sample_id} className="rounded-lg border border-slate-800 bg-[#090d16] p-3 space-y-2">
+                {s.png_path && (
+                  <img
+                    src={`/api/images?path=${encodeURIComponent(s.png_path)}`}
+                    alt={s.sample_id}
+                    className="h-32 w-full rounded border border-slate-800 bg-white object-contain"
+                  />
+                )}
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="text-blue-400">{s.family}</span>
+                  <span className="text-slate-500">{s.depth}</span>
+                </div>
+                <div className="line-clamp-2 text-xs text-slate-300">{s.prompt}</div>
+                <div className="text-[11px] font-mono text-emerald-400">Gold: {s.gold_answer}</div>
+              </div>
+            ))}
           </div>
         </div>
       )}
