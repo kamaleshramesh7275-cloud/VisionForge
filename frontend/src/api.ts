@@ -1,6 +1,7 @@
 import type {
   GeneratedTask,
   HealthInfo,
+  KeyStatusMap,
   ModelEntry,
   PingResult,
   ProbeResult,
@@ -51,6 +52,25 @@ export const api = {
     req<GeneratedTask>("/api/tasks/generate-csv", {
       method: "POST",
       body: formData,
+    }),
+  generateTaskUrl: (payload: Record<string, any>) =>
+    req<GeneratedTask>("/api/tasks/generate-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  verifySpec: (spec: Record<string, any>, rebuild_question = true) =>
+    req<GeneratedTask>("/api/tasks/verify-spec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ spec, rebuild_question }),
+    }),
+  keys: () => req<KeyStatusMap>("/api/settings/keys"),
+  saveKeys: (keys: Record<string, string>) =>
+    req<KeyStatusMap>("/api/settings/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keys }),
     }),
   probeTask: (spec: Record<string, any>, models: string[]) =>
     req<ProbeResult[]>("/api/tasks/probe", {

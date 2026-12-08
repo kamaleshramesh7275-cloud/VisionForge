@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import io
 import json
@@ -9,10 +10,11 @@ import time
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -32,11 +34,13 @@ from vtf.eval.registry import (
     ModelEntry,
     discover_models,
     discover_runs,
+    get_runtime_key_status,
     ping_model_endpoint,
     remove_custom_model,
     save_custom_model,
+    set_runtime_keys,
 )
-from vtf.eval.runner import SweepConfig, list_recent_jobs, start_background_sweep
+from vtf.eval.runner import SweepConfig, list_recent_jobs, read_sweep_progress, start_background_sweep
 from vtf.families.base import get_family, list_families
 from vtf.verify.cv_ocr import tesseract_available
 from vtf.verify.pipeline import answers_agree, generate_and_verify, verify_sample
@@ -83,9 +87,29 @@ class SpotVerdictRequest(BaseModel):
 
 
 class RegisterModelRequest(BaseModel):
-    provider: Literal["ollama", "gemini", "openai", "anthropic", "groq"]
+    provider: Literal["ollama", "gemini", "openai", "anthropic", "groq", "compat"]
     model_name: str
     base_url: str | None = None
+
+
+class RuntimeKeysRequest(BaseModel):
+    keys: dict[str, str]
+
+
+class VerifySpecRequest(BaseModel):
+    spec: BaseSceneSpec
+    rebuild_question: bool = True
+
+
+class GenerateFromUrlRequest(BaseModel):
+    url: str
+    family: Literal["bar", "line", "pie", "table"] = "bar"
+    title: str = "Live URL Dataset"
+    label_col: str = ""
+    value_cols: list[str] = Field(default_factory=list)
+    question_depth: Literal["lookup", "comparison", "arithmetic", "multi_hop"] = "comparison"
+    n_elements: int = 6
+    seed: int = 42
 
 
 @app.get("/api/health")
@@ -127,6 +151,16 @@ def get_run_diversity(run_id: str | None = None) -> dict[str, Any]:
     return json.loads(Path(target.diversity_path).read_text(encoding="utf-8"))  # type: ignore[arg-type]
 
 
+@app.get("/api/settings/keys")
+def get_keys() -> dict[str, Any]:
+    return get_runtime_key_status()
+
+
+@app.post("/api/settings/keys")
+def update_keys(req: RuntimeKeysRequest) -> dict[str, Any]:
+    return set_runtime_keys(req.keys)
+
+
 @app.get("/api/sweeps")
 def get_sweeps() -> list[dict[str, Any]]:
     return list_recent_jobs(DEFAULT_ARTIFACTS_DIR)
@@ -136,6 +170,22 @@ def get_sweeps() -> list[dict[str, Any]]:
 def launch_sweep(cfg: SweepConfig) -> dict[str, Any]:
     run_dir = start_background_sweep(cfg, DEFAULT_ARTIFACTS_DIR)
     return {"run_name": cfg.run_name, "run_dir": str(run_dir), "status": "running"}
+
+
+@app.get("/api/sweeps/{run_name}/stream")
+async def stream_sweep(run_name: str) -> StreamingResponse:
+    run_dir = DEFAULT_ARTIFACTS_DIR / "runs" / run_name
+
+    async def _gen():
+        for _ in range(180):
+            prog = read_sweep_progress(run_dir)
+            if prog:
+                yield f"data: {json.dumps(prog)}\n\n"
+                if prog.get("status") in ("completed", "failed"):
+                    break
+            await asyncio.sleep(1.0)
+
+    return StreamingResponse(_gen(), media_type="text/event-stream")
 
 
 @app.get("/api/models")
@@ -242,27 +292,72 @@ async def generate_task_csv(
     return _render_and_pack(spec)
 
 
+@app.post("/api/tasks/verify-spec")
+def verify_edited_spec(req: VerifySpecRequest) -> dict[str, Any]:
+    fam = get_family(req.spec.family)
+    spec = fam.rebuild_question(req.spec) if req.rebuild_question else req.spec
+    return _render_and_pack(spec)
+
+
+@app.post("/api/tasks/generate-url")
+def generate_task_from_url(req: GenerateFromUrlRequest) -> dict[str, Any]:
+    try:
+        with httpx.Client(timeout=10.0, follow_redirects=True) as client:
+            r = client.get(req.url)
+            r.raise_for_status()
+            raw = r.content
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to fetch URL: {exc}") from exc
+
+    is_json = req.url.lower().split("?")[0].endswith(".json") or raw.lstrip()[:1] in (b"[", b"{")
+    df = pd.read_json(io.BytesIO(raw)) if is_json else pd.read_csv(io.BytesIO(raw))
+    if df.empty:
+        raise HTTPException(status_code=400, detail="Remote dataset is empty.")
+    l_col = req.label_col.strip() or str(df.columns[0])
+    v_cols = req.value_cols or [str(c) for c in df.columns if str(c) != l_col][:2]
+    knobs = DifficultyKnobs(n_elements=max(3, min(10, req.n_elements)), question_depth=req.question_depth)
+    spec = build_spec_from_dataframe(df, req.family, req.title, l_col, v_cols, knobs, seed=req.seed)
+    return _render_and_pack(spec)
+
+
 @app.post("/api/tasks/probe")
 def probe_task(req: ProbeRequest) -> list[dict[str, Any]]:
     fam = get_family(req.spec.family)
     ren = fam.render(req.spec)
     out = []
     for m_spec in req.models:
-        client = create_adapter(m_spec)
         t0 = time.perf_counter()
-        resp = client.query(ren.png_bytes, req.spec.question)
-        dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        ok = answers_agree(req.spec.question, resp.parsed_answer)
-        out.append(
-            {
-                "model": client.model_name,
-                "predicted": resp.parsed_answer,
-                "gold": req.spec.question.gold_answer,
-                "passed": ok,
-                "latency_ms": dt_ms,
-                "raw_output": resp.raw_text[:200],
-            }
-        )
+        try:
+            client = create_adapter(m_spec)
+            resp = client.query(ren.png_bytes, req.spec.question)
+            dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            ok = answers_agree(req.spec.question, resp.parsed_answer)
+            out.append(
+                {
+                    "model": client.model_name,
+                    "is_real": not m_spec.startswith("mock:"),
+                    "predicted": resp.parsed_answer,
+                    "gold": req.spec.question.gold_answer,
+                    "passed": ok,
+                    "latency_ms": dt_ms,
+                    "raw_output": resp.raw_text[:240],
+                    "error": None,
+                }
+            )
+        except Exception as exc:
+            dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            out.append(
+                {
+                    "model": m_spec,
+                    "is_real": not m_spec.startswith("mock:"),
+                    "predicted": "ERROR",
+                    "gold": req.spec.question.gold_answer,
+                    "passed": False,
+                    "latency_ms": dt_ms,
+                    "raw_output": "",
+                    "error": str(exc),
+                }
+            )
     return out
 
 

@@ -9,7 +9,7 @@ interface Props {
 }
 
 export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
-  const [mode, setMode] = useState<"procedural" | "csv">("procedural");
+  const [mode, setMode] = useState<"procedural" | "csv" | "url">("procedural");
   const [family, setFamily] = useState(families[0] || "bar");
   const [seed, setSeed] = useState(42);
   const [depth, setDepth] = useState("comparison");
@@ -21,17 +21,31 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
 
   const [task, setTask] = useState<GeneratedTask | null>(null);
   const [loading, setLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<"png" | "svg" | "json">("png");
+  const [specJsonText, setSpecJsonText] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [probeModels, setProbeModels] = useState<string[]>(["mock:strong", "mock:weak"]);
+  const realReady = models.filter((m) => m.is_real && m.status !== "missing_key").map((m) => m.spec);
+  const [probeModels, setProbeModels] = useState<string[]>(
+    realReady.length > 0 ? realReady.slice(0, 2) : ["mock:strong", "mock:weak"]
+  );
   const [probeResults, setProbeResults] = useState<ProbeResult[]>([]);
   const [probing, setProbing] = useState(false);
 
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvTitle, setCsvTitle] = useState("Uploaded Dataset");
+  const [dataUrl, setDataUrl] = useState("");
+
+  const applyTask = (t: GeneratedTask) => {
+    setTask(t);
+    setSpecJsonText(JSON.stringify(t.spec, null, 2));
+    setErrorMsg(null);
+  };
 
   const generate = async () => {
     setLoading(true);
     setProbeResults([]);
+    setErrorMsg(null);
     try {
       if (mode === "csv" && csvFile) {
         const fd = new FormData();
@@ -41,9 +55,20 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
         fd.append("question_depth", depth);
         fd.append("n_elements", String(nElements));
         fd.append("seed", String(seed));
-        setTask(await api.generateTaskCsv(fd));
+        applyTask(await api.generateTaskCsv(fd));
+      } else if (mode === "url" && dataUrl.trim()) {
+        applyTask(
+          await api.generateTaskUrl({
+            url: dataUrl.trim(),
+            family: ["bar", "line", "pie", "table"].includes(family) ? family : "bar",
+            title: csvTitle,
+            question_depth: depth,
+            n_elements: nElements,
+            seed,
+          })
+        );
       } else {
-        setTask(
+        applyTask(
           await api.generateTask({
             family,
             seed,
@@ -58,6 +83,8 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
           })
         );
       }
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Generation failed");
     } finally {
       setLoading(false);
     }
@@ -67,6 +94,20 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
     generate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleVerifyEditedSpec = async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const parsed = JSON.parse(specJsonText);
+      applyTask(await api.verifySpec(parsed, true));
+      setViewMode("png");
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Invalid JSON or verification error");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const runProbe = async () => {
     if (!task || !probeModels.length) return;
@@ -89,27 +130,26 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
           Dynamic Spec &amp; Data Controls
         </h3>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => setMode("procedural")}
-            className={`rounded-lg py-1.5 text-xs font-medium border ${
-              mode === "procedural"
-                ? "border-blue-500 bg-blue-500/15 text-blue-300"
-                : "border-slate-700 bg-[#090d16] text-slate-400"
-            }`}
-          >
-            12 Families
-          </button>
-          <button
-            onClick={() => setMode("csv")}
-            className={`rounded-lg py-1.5 text-xs font-medium border ${
-              mode === "csv"
-                ? "border-blue-500 bg-blue-500/15 text-blue-300"
-                : "border-slate-700 bg-[#090d16] text-slate-400"
-            }`}
-          >
-            Upload CSV / JSON
-          </button>
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              ["procedural", "12 Families"],
+              ["csv", "CSV / JSON"],
+              ["url", "Live URL"],
+            ] as const
+          ).map(([id, lbl]) => (
+            <button
+              key={id}
+              onClick={() => setMode(id)}
+              className={`rounded-lg py-1.5 text-xs font-medium border ${
+                mode === id
+                  ? "border-blue-500 bg-blue-500/15 text-blue-300"
+                  : "border-slate-700 bg-[#090d16] text-slate-400"
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
         </div>
 
         {mode === "csv" && (
@@ -129,6 +169,23 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
           </div>
         )}
 
+        {mode === "url" && (
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <input
+              value={dataUrl}
+              onChange={(e) => setDataUrl(e.target.value)}
+              placeholder="https://.../dataset.csv or .json"
+              className="w-full rounded border border-slate-700 bg-[#101622] px-2.5 py-1.5 text-xs"
+            />
+            <input
+              value={csvTitle}
+              onChange={(e) => setCsvTitle(e.target.value)}
+              placeholder="Chart Title"
+              className="w-full rounded border border-slate-700 bg-[#101622] px-2.5 py-1.5 text-xs"
+            />
+          </div>
+        )}
+
         <div>
           <label className="block text-xs text-slate-400 mb-1">Task Family</label>
           <select
@@ -136,7 +193,7 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
             onChange={(e) => setFamily(e.target.value)}
             className="w-full rounded-lg border border-slate-700 bg-[#090d16] px-3 py-1.5 text-sm"
           >
-            {(mode === "csv" ? ["bar", "line", "pie", "table"] : families).map((f) => (
+            {(mode !== "procedural" ? ["bar", "line", "pie", "table"] : families).map((f) => (
               <option key={f} value={f}>{f}</option>
             ))}
           </select>
@@ -224,32 +281,77 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
         >
           {loading ? "Generating & Verifying..." : "Generate & Dual-Verify"}
         </button>
+
+        {errorMsg && (
+          <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2.5 text-xs text-red-300">
+            {errorMsg}
+          </div>
+        )}
       </div>
 
       <div className="space-y-4 lg:col-span-8">
         {task && (
           <>
             <div className="rounded-xl border border-slate-800 bg-[#101622] p-5">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-mono text-slate-400">
-                  {task.spec.family.toUpperCase()} · {task.spec.title} · SHA-256 {task.png_sha256.slice(0, 14)}
+                  {task.spec.family.toUpperCase()} · {task.spec.title}
                 </div>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    task.verification.passed
-                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40"
-                      : "bg-red-500/15 text-red-400 border border-red-500/40"
-                  }`}
-                >
-                  {task.verification.passed ? "DUAL-PATH PASSED" : "REJECTED"}
-                </span>
+                <div className="flex items-center gap-2">
+                  {(["png", "svg", "json"] as const).map((vm) => (
+                    <button
+                      key={vm}
+                      onClick={() => setViewMode(vm)}
+                      className={`rounded px-2.5 py-1 text-[11px] font-mono uppercase ${
+                        viewMode === vm ? "bg-slate-700 text-white" : "bg-[#090d16] text-slate-400"
+                      }`}
+                    >
+                      {vm}
+                    </button>
+                  ))}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      task.verification.passed
+                        ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40"
+                        : "bg-red-500/15 text-red-400 border border-red-500/40"
+                    }`}
+                  >
+                    {task.verification.passed ? "DUAL-PATH PASSED" : "REJECTED"}
+                  </span>
+                </div>
               </div>
 
-              <img
-                src={`data:image/png;base64,${task.png_base64}`}
-                alt={task.spec.title}
-                className="mx-auto max-h-96 rounded-lg border border-slate-800 bg-white"
-              />
+              {viewMode === "png" && (
+                <img
+                  src={`data:image/png;base64,${task.png_base64}`}
+                  alt={task.spec.title}
+                  className="mx-auto max-h-96 rounded-lg border border-slate-800 bg-white"
+                />
+              )}
+
+              {viewMode === "svg" && (
+                <div
+                  className="mx-auto max-h-96 overflow-auto rounded-lg border border-slate-800 bg-white p-2 flex justify-center"
+                  dangerouslySetInnerHTML={{ __html: task.svg_text }}
+                />
+              )}
+
+              {viewMode === "json" && (
+                <div className="space-y-2">
+                  <textarea
+                    value={specJsonText}
+                    onChange={(e) => setSpecJsonText(e.target.value)}
+                    rows={14}
+                    className="w-full rounded-lg border border-slate-700 bg-[#090d16] p-3 font-mono text-xs text-slate-200"
+                  />
+                  <button
+                    onClick={handleVerifyEditedSpec}
+                    className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Re-Render &amp; Verify Edited Spec
+                  </button>
+                </div>
+              )}
 
               <div className="mt-4 rounded-lg border border-slate-800 bg-[#090d16] p-3 text-sm text-slate-200">
                 <span className="font-mono text-xs text-blue-400">[{task.spec.question.depth}]</span>{" "}
@@ -311,6 +413,7 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
                   <thead className="border-b border-slate-800 text-slate-400">
                     <tr>
                       <th className="py-1.5">Model</th>
+                      <th className="py-1.5">Type</th>
                       <th className="py-1.5">Predicted</th>
                       <th className="py-1.5">Gold</th>
                       <th className="py-1.5">Verdict</th>
@@ -321,7 +424,12 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
                     {probeResults.map((r) => (
                       <tr key={r.model}>
                         <td className="py-2 font-mono">{r.model}</td>
-                        <td className="py-2 font-mono">{r.predicted}</td>
+                        <td className="py-2">
+                          <span className={`rounded px-1.5 py-0.5 text-[10px] font-mono ${r.is_real ? "bg-blue-500/15 text-blue-300" : "bg-slate-800 text-slate-400"}`}>
+                            {r.is_real ? "LIVE VLM" : "MOCK"}
+                          </span>
+                        </td>
+                        <td className="py-2 font-mono">{r.error ? r.error : r.predicted}</td>
                         <td className="py-2 font-mono">{r.gold}</td>
                         <td className={`py-2 font-semibold ${r.passed ? "text-emerald-400" : "text-red-400"}`}>
                           {r.passed ? "PASS" : "FAIL"}

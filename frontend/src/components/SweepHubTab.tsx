@@ -217,6 +217,7 @@ export const SweepHubTab: React.FC<Props> = ({ models, families, sweeps, onRefre
               className="rounded-lg border border-slate-700 bg-[#090d16] px-2 py-1.5 text-xs"
             >
               <option value="ollama">ollama</option>
+              <option value="compat">compat (OpenAI-Compatible)</option>
               <option value="gemini">gemini</option>
               <option value="openai">openai</option>
               <option value="anthropic">anthropic</option>

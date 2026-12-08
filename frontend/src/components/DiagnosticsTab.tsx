@@ -9,6 +9,7 @@ export const DiagnosticsTab: React.FC<Props> = ({ report }) => {
   const modelsMap: Record<string, any> = report?.models || {};
   const modelNames = Object.keys(modelsMap);
   const [selModel, setSelModel] = useState(modelNames[0] || "");
+  const [filterCat, setFilterCat] = useState<string>("all");
   const active = modelsMap[selModel] ? selModel : modelNames[0] || "";
 
   if (!modelNames.length) {
@@ -115,7 +116,15 @@ export const DiagnosticsTab: React.FC<Props> = ({ report }) => {
                 <XAxis type="number" stroke="#64748b" fontSize={11} />
                 <YAxis type="category" dataKey="name" stroke="#94a3b8" fontSize={11} width={170} />
                 <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} />
-                <Bar dataKey="count" fill="#ef4444" radius={[0, 4, 4, 0]} />
+                <Bar
+                  dataKey="count"
+                  fill="#ef4444"
+                  radius={[0, 4, 4, 0]}
+                  className="cursor-pointer"
+                  onClick={(data: any) => {
+                    if (data?.name) setFilterCat((prev) => (prev === data.name ? "all" : data.name));
+                  }}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -123,11 +132,24 @@ export const DiagnosticsTab: React.FC<Props> = ({ report }) => {
 
         {examples.length > 0 && (
           <div className="pt-2">
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Failure Case Gallery (Top {Math.min(6, examples.length)})
-            </h4>
+            <div className="mb-2 flex items-center justify-between">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Failure Case Gallery ({filterCat === "all" ? "All Categories" : filterCat})
+              </h4>
+              {filterCat !== "all" && (
+                <button
+                  onClick={() => setFilterCat("all")}
+                  className="text-xs text-blue-400 hover:underline"
+                >
+                  Clear Filter
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {examples.slice(0, 6).map((ex, i) => (
+              {examples
+                .filter((ex) => filterCat === "all" || ex.category === filterCat)
+                .slice(0, 8)
+                .map((ex, i) => (
                 <div key={i} className="rounded-lg border border-slate-800 bg-[#090d16] p-3 text-xs">
                   <div className="flex justify-between font-mono">
                     <span className="text-red-400">[{ex.category}]</span>

@@ -205,14 +205,20 @@ class MockVLMAdapter(VLMClient):
 
 
 class OpenAIAdapter(VLMClient):
-    """OpenAI Vision adapter via Chat Completions REST API."""
+    """OpenAI (and OpenAI-compatible) Vision adapter via Chat Completions REST API."""
 
     provider = "openai"
 
-    def __init__(self, model_name: str = "gpt-4o-mini", api_key: str | None = None) -> None:
+    def __init__(
+        self,
+        model_name: str = "gpt-4o-mini",
+        api_key: str | None = None,
+        base_url: str | None = None,
+    ) -> None:
         self.model_name = model_name
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
-        if not self.api_key:
+        self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "") or os.environ.get("OPENAI_COMPAT_API_KEY", "")
+        self.base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
+        if not self.api_key and "127.0.0.1" not in self.base_url and "localhost" not in self.base_url:
             raise RuntimeError("OPENAI_API_KEY is not set.")
 
     def query(
@@ -238,9 +244,10 @@ class OpenAIAdapter(VLMClient):
             ],
         }
         t0 = time.perf_counter()
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         data = _post_with_retry(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {self.api_key}"},
+            f"{self.base_url}/chat/completions",
+            headers=headers,
             json_body=payload,
         )
         latency = (time.perf_counter() - t0) * 1000.0
@@ -517,4 +524,13 @@ def create_adapter(model_spec: str) -> VLMClient:
         return GroqAdapter(name)
     if p == "ollama":
         return OllamaAdapter(name)
+    if p == "compat":
+        # Format: compat:<model>@<base_url> or compat:<model>
+        if "@" in name:
+            m_name, b_url = name.split("@", 1)
+            return OpenAIAdapter(model_name=m_name.strip(), base_url=b_url.strip())
+        return OpenAIAdapter(
+            model_name=name.strip(),
+            base_url=os.environ.get("OPENAI_COMPAT_BASE_URL", "http://127.0.0.1:1234/v1"),
+        )
     raise ValueError(f"Unsupported VLM provider: {provider!r}")

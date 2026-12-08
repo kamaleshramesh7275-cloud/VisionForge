@@ -23,6 +23,7 @@ class ModelEntry(BaseModel):
     provider: str
     display_name: str
     status: str  # "ready", "missing_key", "local", "custom"
+    is_real: bool = True
     base_url: str | None = None
     api_key_env: str | None = None
 
@@ -76,9 +77,9 @@ def remove_custom_model(spec: str, artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR) 
 def discover_models(artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR) -> list[ModelEntry]:
     """Dynamically discover mock, local Ollama, cloud API, and custom-registered models."""
     entries: list[ModelEntry] = [
-        ModelEntry(spec="mock:strong", provider="mock", display_name="mock:strong (Calibrated High)", status="ready"),
-        ModelEntry(spec="mock:medium", provider="mock", display_name="mock:medium (Calibrated Mid)", status="ready"),
-        ModelEntry(spec="mock:weak", provider="mock", display_name="mock:weak (Calibrated Low)", status="ready"),
+        ModelEntry(spec="mock:strong", provider="mock", display_name="mock:strong (Calibrated High)", status="ready", is_real=False),
+        ModelEntry(spec="mock:medium", provider="mock", display_name="mock:medium (Calibrated Mid)", status="ready", is_real=False),
+        ModelEntry(spec="mock:weak", provider="mock", display_name="mock:weak (Calibrated Low)", status="ready", is_real=False),
     ]
 
     for tag in list_ollama_models():
@@ -200,3 +201,34 @@ def discover_runs(artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR) -> list[RunInfo]:
 
     runs.sort(key=lambda r: r.updated_at, reverse=True)
     return runs
+
+
+MANAGED_ENV_KEYS = [
+    "GEMINI_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GROQ_API_KEY",
+    "OLLAMA_HOST",
+    "OPENAI_COMPAT_BASE_URL",
+    "OPENAI_COMPAT_API_KEY",
+]
+
+
+def get_runtime_key_status() -> dict[str, dict[str, Any]]:
+    """Return masked status of supported VLM provider environment variables."""
+    out: dict[str, dict[str, Any]] = {}
+    for k in MANAGED_ENV_KEYS:
+        val = os.environ.get(k, "").strip()
+        masked = (val[:4] + "..." + val[-4:]) if len(val) > 10 else ("***" if val else "")
+        out[k] = {"configured": bool(val), "masked": masked, "is_url": k.endswith("HOST") or k.endswith("URL")}
+    return out
+
+
+def set_runtime_keys(updates: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Set provider API keys / endpoints in the current process environment."""
+    for k, v in updates.items():
+        if k in MANAGED_ENV_KEYS:
+            cleaned = v.strip()
+            if cleaned:
+                os.environ[k] = cleaned
+    return get_runtime_key_status()

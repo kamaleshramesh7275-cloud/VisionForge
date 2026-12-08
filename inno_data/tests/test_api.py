@@ -41,3 +41,17 @@ def test_api_corruption_check() -> None:
     body = r.json()
     assert body["tested"] > 0
     assert body["catch_rate"] == 1.0
+
+
+def test_api_keys_and_verify_edited_spec() -> None:
+    ks = client.get("/api/settings/keys")
+    assert ks.status_code == 200
+    assert "GEMINI_API_KEY" in ks.json()
+
+    g = client.post("/api/tasks/generate", json={"family": "bar", "seed": 42})
+    spec = g.json()["spec"]
+    spec["title"] = "Edited Live Spec Title"
+    v = client.post("/api/tasks/verify-spec", json={"spec": spec, "rebuild_question": True})
+    assert v.status_code == 200
+    assert v.json()["spec"]["title"] == "Edited Live Spec Title"
+    assert v.json()["verification"]["passed"] is True

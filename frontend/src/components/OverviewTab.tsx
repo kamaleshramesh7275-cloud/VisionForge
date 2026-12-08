@@ -39,6 +39,7 @@ export const OverviewTab: React.FC<Props> = ({
   const modelNames = Object.keys(modelsMap);
   const [focusModel, setFocusModel] = useState<string>(modelNames[0] || "");
   const [filterFam, setFilterFam] = useState<string>("all");
+  const [selectedTrial, setSelectedTrial] = useState<any>(null);
 
   const activeModel = modelsMap[focusModel] ? focusModel : modelNames[0] || "";
   const primary = modelsMap[activeModel] || {};
@@ -255,7 +256,9 @@ export const OverviewTab: React.FC<Props> = ({
                         key={payload.step}
                         cx={cx}
                         cy={cy}
-                        r={4.5}
+                        r={5}
+                        className="cursor-pointer"
+                        onClick={() => setSelectedTrial(payload)}
                         fill={payload.correct ? "#10b981" : "#ef4444"}
                         stroke="#090d16"
                         strokeWidth={1.2}
@@ -282,7 +285,15 @@ export const OverviewTab: React.FC<Props> = ({
                 <XAxis dataKey="family" stroke="#64748b" fontSize={10} angle={-30} textAnchor="end" height={52} />
                 <YAxis stroke="#64748b" fontSize={11} />
                 <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} />
-                <Bar dataKey="samples" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="samples"
+                  fill="#10b981"
+                  radius={[4, 4, 0, 0]}
+                  className="cursor-pointer"
+                  onClick={(data: any) => {
+                    if (data?.family) setFilterFam((prev) => (prev === data.family ? "all" : data.family));
+                  }}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -312,9 +323,23 @@ export const OverviewTab: React.FC<Props> = ({
                   const tp = 100 * (m.counterfactuals?.true_perception_score ?? 0);
                   const trap = 100 * (m.axis_traps?.axis_trap_drop ?? 0);
                   const ok = tp >= minTpSla && trap <= maxTrapSla;
+                  const isMock = mn.startsWith("mock");
                   return (
                     <tr key={mn} className="hover:bg-slate-800/30">
-                      <td className="py-2.5 pr-3 font-medium text-slate-100">{mn}</td>
+                      <td className="py-2.5 pr-3 font-medium text-slate-100">
+                        <div className="flex items-center gap-2">
+                          <span>{mn}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[9px] ${
+                              isMock
+                                ? "bg-slate-800 text-slate-400"
+                                : "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                            }`}
+                          >
+                            {isMock ? "MOCK" : "LIVE VLM"}
+                          </span>
+                        </div>
+                      </td>
                       <td className="py-2.5 px-2">
                         <span
                           className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
@@ -342,6 +367,30 @@ export const OverviewTab: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {selectedTrial && (
+        <div className="rounded-xl border border-blue-500/30 bg-[#101622] p-4">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono font-semibold text-blue-400">
+              Staircase Trial #{selectedTrial.step} · {activeModel}
+            </span>
+            <button onClick={() => setSelectedTrial(null)} className="text-slate-400 hover:text-slate-200">
+              Close
+            </button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4 font-mono">
+            <div>Knob Value: <span className="text-slate-100">{selectedTrial.knob_value}</span></div>
+            <div>Gold: <span className="text-emerald-400">{selectedTrial.gold_answer ?? "—"}</span></div>
+            <div>Predicted: <span className="text-amber-300">{selectedTrial.predicted_answer ?? "—"}</span></div>
+            <div>
+              Verdict:{" "}
+              <span className={selectedTrial.correct ? "text-emerald-400" : "text-red-400"}>
+                {selectedTrial.correct ? "PASS" : "FAIL"}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

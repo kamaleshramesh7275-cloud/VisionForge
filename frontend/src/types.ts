@@ -26,6 +26,7 @@ export interface ModelEntry {
   provider: string;
   display_name: string;
   status: string;
+  is_real: boolean;
   base_url: string | null;
   api_key_env: string | null;
 }
@@ -67,9 +68,19 @@ export interface GeneratedTask {
 
 export interface ProbeResult {
   model: string;
+  is_real?: boolean;
   predicted: string;
   gold: string;
   passed: boolean;
   latency_ms: number;
   raw_output: string;
+  error?: string | null;
+}
+
+export interface KeyStatusMap {
+  [key: string]: {
+    configured: boolean;
+    masked: string;
+    is_url: boolean;
+  };
 }
