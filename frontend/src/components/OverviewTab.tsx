@@ -32,7 +32,7 @@ interface Props {
   minTpSla: number;
   maxTrapSla: number;
   onQuickSweep: () => void;
-  onNavigate: (tab: "factory" | "diagnostics" | "diff") => void;
+  onNavigate: (tab: "factory" | "diagnostics" | "diff" | "demo") => void;
 }
 
 const MODEL_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ef4444"];
@@ -205,12 +205,20 @@ export const OverviewTab: React.FC<Props> = ({
         <p className="mt-2 text-sm text-slate-400">
           Initialize a 60-sample verified benchmark and 3-model evaluation sweep to populate all charts.
         </p>
-        <button
-          onClick={onQuickSweep}
-          className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
-        >
-          Initialize Demo Data (60 Samples &amp; 3-Model Eval)
-        </button>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <button
+            onClick={onQuickSweep}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+          >
+            Initialize Demo Data (24 Samples &amp; 3-Model Eval)
+          </button>
+          <button
+            onClick={() => onNavigate("demo")}
+            className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-300 hover:bg-emerald-500/20"
+          >
+            Open Live Demo Page
+          </button>
+        </div>
       </div>
     );
   }

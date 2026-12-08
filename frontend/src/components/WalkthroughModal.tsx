@@ -77,10 +77,11 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
 interface WelcomeModalProps {
   open: boolean;
   onAccept: () => void;
+  onOpenDemo: () => void;
   onSkip: () => void;
 }
 
-export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onAccept, onSkip }) => {
+export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onAccept, onOpenDemo, onSkip }) => {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
@@ -117,12 +118,18 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onAccept, onSk
           <div>• <strong className="text-purple-400">Head-to-Head</strong> Error Diffs</div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-wrap justify-end gap-2.5">
           <button
             onClick={onSkip}
-            className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+            className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
           >
-            Skip for Now
+            Skip
+          </button>
+          <button
+            onClick={onOpenDemo}
+            className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+          >
+            Go to Demo Page
           </button>
           <button
             onClick={onAccept}

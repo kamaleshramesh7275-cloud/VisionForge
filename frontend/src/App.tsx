@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Activity, Compass, Cpu, Database, GitCompare, Key, Layers, ShieldCheck, X } from "lucide-react";
+import { Activity, Compass, Cpu, Database, GitCompare, Key, Layers, PlayCircle, ShieldCheck, X } from "lucide-react";
 import { api } from "./api";
 import { AuditTab } from "./components/AuditTab";
+import { DemoTab } from "./components/DemoTab";
 import { DiagnosticsTab } from "./components/DiagnosticsTab";
 import { DiffTab } from "./components/DiffTab";
 import { FactoryTab } from "./components/FactoryTab";
@@ -12,6 +13,7 @@ import type { HealthInfo, KeyStatusMap, ModelEntry, RunInfo, SweepJob } from "./
 
 const TABS = [
   { id: "overview", label: "Executive Overview", icon: Activity },
+  { id: "demo", label: "Live Demo", icon: PlayCircle },
   { id: "sweeps", label: "Live Sweep & Model Hub", icon: Cpu },
   { id: "diff", label: "Head-to-Head Diff", icon: GitCompare },
   { id: "factory", label: "Factory & Data Studio", icon: Layers },
@@ -325,6 +327,13 @@ export function App() {
             onNavigate={(nextTab) => setTab(nextTab)}
           />
         )}
+        {tab === "demo" && (
+          <DemoTab
+            onInitDemoData={handleInitDemo}
+            onStartTour={startTour}
+            onOpenFactory={() => setTab("factory")}
+          />
+        )}
         {tab === "sweeps" && (
           <SweepHubTab
             models={models}
@@ -397,7 +406,15 @@ export function App() {
           </div>
         </div>
       )}
-      <WelcomeModal open={showWelcome} onAccept={startTour} onSkip={skipWelcome} />
+      <WelcomeModal
+        open={showWelcome}
+        onAccept={startTour}
+        onOpenDemo={() => {
+          skipWelcome();
+          setTab("demo");
+        }}
+        onSkip={skipWelcome}
+      />
     </div>
   );
 }
