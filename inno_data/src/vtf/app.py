@@ -291,7 +291,12 @@ if page == "Executive Overview":
     models_map = rep_data.get("models", {})
 
     if not models_map and not div_data:
-        st.info("No evaluation runs found in `artifacts_out/`. Launch a background sweep in **Live Sweep & Model Hub** or click **Quick Sweep** in the sidebar.")
+        st.info("No evaluation runs found in `artifacts_out/`. Click below to initialize a 60-sample verified benchmark and 3-model evaluation.")
+        if st.button("Initialize Demo Data (60 Samples & 3-Model Eval)", type="primary"):
+            cfg = SweepConfig(generate_count=60)
+            start_background_sweep(cfg, DEFAULT_ARTIFACTS_DIR)
+            st.toast(f"Launched background sweep: {cfg.run_name}")
+            st.rerun()
         st.stop()
 
     # Global Cross-Filter Bar
