@@ -648,7 +648,7 @@ elif page == "Factory & Data Studio":
                 t0 = time.perf_counter()
                 resp = client.query(ren.png_bytes, spec.question)
                 dt_ms = (time.perf_counter() - t0) * 1000.0
-                ok = answers_agree(resp.parsed_answer, spec.question.gold_answer, spec.question.answer_type, spec.question.tolerance)
+                ok = answers_agree(spec.question, resp.parsed_answer)
                 inf_rows.append(
                     {
                         "Model": client.model_name, "Predicted": resp.parsed_answer,

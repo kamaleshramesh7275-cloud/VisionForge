@@ -3,8 +3,8 @@ services:
     name: visionforge-vtf
     runtime: python
     plan: free
-    buildCommand: pip install --upgrade pip && pip install -e ./inno_data
-    startCommand: streamlit run inno_data/src/vtf/app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    buildCommand: pip install --upgrade pip && pip install -e ./inno_data && cd frontend && npm install && npm run build
+    startCommand: uvicorn vtf.api.server:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
