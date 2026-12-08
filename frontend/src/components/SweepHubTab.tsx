@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { api } from "../api";
 import type { ModelEntry, PingResult, SweepJob } from "../types";
+import { PageGuide } from "./PageGuide";
 
 interface Props {
   models: ModelEntry[];
@@ -56,6 +57,13 @@ export const SweepHubTab: React.FC<Props> = ({ models, families, sweeps, onRefre
   };
 
   return (
+    <div className="space-y-5">
+      <PageGuide
+        title="Live Sweep & Model Hub"
+        whatIsIt="Async evaluation job launcher and dynamic model endpoint registry supporting Ollama, Gemini, OpenAI, Anthropic, Groq, and OpenAI-compatible URLs."
+        whatItCalculates="Endpoint reachability and HTTP ping latency (ms), per-sample generation progress (%), and incremental per-model benchmark suites."
+        howItWorks="Executes sweeps in a background thread writing progress.json and partial eval_report.json, streamed live to the UI over Server-Sent Events (/api/sweeps/{run}/stream)."
+      />
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="rounded-xl border border-slate-800 bg-[#101622] p-5 space-y-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -244,6 +252,7 @@ export const SweepHubTab: React.FC<Props> = ({ models, families, sweeps, onRefre
           </button>
         </div>
       </div>
+    </div>
     </div>
   );
 };

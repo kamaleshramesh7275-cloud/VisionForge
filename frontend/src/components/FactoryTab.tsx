@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 import type { GeneratedTask, ModelEntry, ProbeResult } from "../types";
+import { PageGuide } from "./PageGuide";
 
 interface Props {
   families: string[];
@@ -124,6 +125,13 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
   };
 
   return (
+    <div className="space-y-5">
+      <PageGuide
+        title="Factory & Data Studio"
+        whatIsIt="Interactive task synthesizer and live VLM probe supporting 12 procedural families, CSV/JSON file uploads, remote URL datasets, and inline JSON spec editing."
+        whatItCalculates="Code-computed Path A gold answers, Path B1 SVG DOM geometry measurements, Path B2 OpenCV/OCR measurements, and live model latency (ms) + pass/fail verdicts."
+        howItWorks="Converts knobs or tabular data into a BaseSceneSpec, runs ambiguity checks (rejecting near-ties or clipping), renders PNG + SVG, and lets you query live VLM adapters on the rendered image."
+      />
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="rounded-xl border border-slate-800 bg-[#101622] p-5 space-y-3 lg:col-span-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -444,6 +452,7 @@ export const FactoryTab: React.FC<Props> = ({ families, palettes, models }) => {
           </>
         )}
       </div>
+    </div>
     </div>
   );
 };

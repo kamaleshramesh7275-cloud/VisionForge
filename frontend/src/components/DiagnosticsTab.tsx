@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { PageGuide } from "./PageGuide";
 
 interface Props {
   report: Record<string, any>;
@@ -26,6 +27,12 @@ export const DiagnosticsTab: React.FC<Props> = ({ report }) => {
 
   return (
     <div className="space-y-6">
+      <PageGuide
+        title="Model Diagnostics"
+        whatIsIt="Deep-dive error forensics view showing 2D accuracy heatmaps and categorized failure taxonomies per model."
+        whatItCalculates="Per-cell accuracy across Reasoning Depth × Clutter Level, overall heatmap accuracy, and failure counts grouped into label_binding_error, axis_illusion_error, skin_flip_error, and resolution_or_reasoning_error."
+        howItWorks="Evaluates each model across a 4×3 depth-by-clutter grid and classifies every failed counterfactual, invariance, and axis-trap probe into a diagnostic card with inspectable examples."
+      />
       {/* 2D Failure Heatmaps */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {modelNames.map((mn) => {

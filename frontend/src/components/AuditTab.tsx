@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
+import { PageGuide } from "./PageGuide";
 
 export const AuditTab: React.FC = () => {
   const [corruptCount, setCorruptCount] = useState(24);
@@ -46,6 +47,12 @@ export const AuditTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <PageGuide
+        title="Ground-Truth & Human Audit"
+        whatIsIt="Verification integrity suite combining automated synthetic gold-answer corruption testing with the human spot-check review queue."
+        whatItCalculates="Corruption Catch Rate (caught / tested injected errors) and Human Agreement Rate (%) with 95% Wilson score confidence intervals."
+        howItWorks="Deliberately perturbs gold answers while keeping rendered images unchanged to prove the SVG + OpenCV verifier rejects corrupted labels, and persists human verdicts directly to spot_check.csv."
+      />
       {/* Corruption Catch Suite */}
       <div className="rounded-xl border border-slate-800 bg-[#101622] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

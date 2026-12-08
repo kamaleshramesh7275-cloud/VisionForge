@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Play, Sparkles } from "lucide-react";
 import { api } from "../api";
 import type { GeneratedTask, ProbeResult } from "../types";
+import { PageGuide } from "./PageGuide";
 
 interface Props {
   onInitDemoData: () => void;
@@ -95,6 +96,12 @@ export const DemoTab: React.FC<Props> = ({ onInitDemoData, onStartTour, onOpenFa
 
   return (
     <div className="space-y-6">
+      <PageGuide
+        title="Interactive Live Demo"
+        whatIsIt="Instant-load showcase of Visual Task Factory's core capabilities using curated scenarios (Axis Traps, Invoice OCR, Cluster UI, Microservice DAG)."
+        whatItCalculates="Live 3-way answer agreement across Path A (code-computed gold), Path B1 (SVG DOM geometry), and Path B2 (OpenCV/Tesseract OCR), plus 3-model pass/fail verdicts."
+        howItWorks="Generates a seeded BaseSceneSpec on demand, renders bit-exact PNG + SVG assets, runs dual-path verification, and queries calibrated adapters in real time."
+      />
       {/* Hero Banner */}
       <div className="rounded-xl border border-blue-500/30 bg-gradient-to-r from-[#101c2e] via-[#101622] to-[#0f1f2a] p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">

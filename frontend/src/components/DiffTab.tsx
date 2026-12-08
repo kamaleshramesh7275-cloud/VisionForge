@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { PageGuide } from "./PageGuide";
 
 interface Props {
   report: Record<string, any>;
@@ -103,6 +104,12 @@ export const DiffTab: React.FC<Props> = ({ report }) => {
 
   return (
     <div className="space-y-5">
+      <PageGuide
+        title="Head-to-Head Model Diff"
+        whatIsIt="Side-by-side model comparison workbench aligning exact Counterfactual, Visual Invariance, and Axis-Trap probe pairs across two models."
+        whatItCalculates="2×2 Disagreement Matrix counts: Both Pass, Only Baseline (Model A) Passed, Only Challenger (Model B) Passed, and Both Failed."
+        howItWorks="Matches probe items by pair_id between Model A and Model B, filters to disagreements, and displays Variant A vs. Variant B images with both models' predictions."
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <select
           value={modelA}

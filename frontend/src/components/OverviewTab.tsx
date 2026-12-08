@@ -22,6 +22,7 @@ import {
 } from "recharts";
 import { api } from "../api";
 import type { HealthInfo, RunInfo } from "../types";
+import { PageGuide } from "./PageGuide";
 
 interface Props {
   report: Record<string, any>;
@@ -238,6 +239,12 @@ export const OverviewTab: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
+      <PageGuide
+        title="Executive Overview"
+        whatIsIt="High-level multimodal benchmark command center summarizing dataset diversity, model capability profiles, SLA compliance, and regression deltas."
+        whatItCalculates="Dual-Path Verification Pass Rate (1 - rejection_rate), True-Perception Score (both counterfactual variants correct, 95% Wilson CI), Visual Invariance, 1-up/2-down Breaking-Point Gap, pHash visual diversity, and Shannon template entropy."
+        howItWorks="Aggregates verified records from dataset.jsonl and evaluation outputs from eval_report.json, computes per-depth accuracy from 2D heatmap cells, and highlights the dominant failure mode per model."
+      />
       {/* System Telemetry Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0c121e] px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-4 text-slate-400">
